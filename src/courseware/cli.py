@@ -93,7 +93,7 @@ def main():
         action = actions.add_parser(name)
         action.add_argument("--config", default=argparse.SUPPRESS)
         action.add_argument("--host", default="127.0.0.1")
-        action.add_argument("--port", type=int, default=8008)
+        action.add_argument("--port", type=int, default=18817)
     args = parser.parse_args()
     from . import service
 

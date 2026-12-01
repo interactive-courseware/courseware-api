@@ -10,4 +10,4 @@ COPY migrations ./migrations
 RUN uv sync --frozen --no-dev && useradd --uid 10001 --create-home courseware
 ENV PATH="/app/.venv/bin:$PATH"
 USER courseware
-CMD ["uvicorn", "courseware.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips=*"]
+CMD ["uvicorn", "courseware.main:app", "--host", "0.0.0.0", "--port", "18817", "--proxy-headers", "--forwarded-allow-ips=*"]

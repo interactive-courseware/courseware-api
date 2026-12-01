@@ -17,7 +17,7 @@
 uv sync --frozen
 uv run alembic upgrade head
 uv run courseware create-admin admin
-uv run uvicorn courseware.main:app --host 127.0.0.1 --port 8008
+uv run uvicorn courseware.main:app --host 127.0.0.1 --port 18817
 # 另一终端，使用同样的环境配置：
 uv run courseware worker
 ```
@@ -55,7 +55,7 @@ pytest 必须指向名为 `courseware_test` 的独立数据库，否则拒绝执
 ```bash
 courseware-api init                  # 首次生成配置；编辑 PostgreSQL 连接后再运行以迁移
 courseware-api create-admin admin
-courseware-api server start          # 同时管理 API（8008）与同步 Worker
+courseware-api server start          # 同时管理 API（18817）与同步 Worker
 courseware-api server status
 courseware-api server stop
 courseware-api --version

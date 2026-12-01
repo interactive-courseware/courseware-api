@@ -9,7 +9,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="CW_", env_file=".env", extra="ignore")
     database_url: str
     secret_key: str = Field(min_length=32)
-    public_origin: str = "http://127.0.0.1:8814"
+    public_origin: str = "http://127.0.0.1:8817"
+    allow_local_frontend: bool = False
     storage_path: Path = Path(".local/storage")
     secure_cookies: bool = True
     allow_insecure_http: bool = False

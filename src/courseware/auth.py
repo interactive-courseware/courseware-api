@@ -60,8 +60,13 @@ def csrf_token(session: SessionToken) -> str:
 
 
 def check_origin(request: Request):
-    if request.headers.get("origin") != settings().public_origin:
-        raise Problem(403, "CSRF_INVALID", "请求来源无效，请刷新页面后重试")
+    origin = request.headers.get("origin")
+    config = settings()
+    if origin == config.public_origin:
+        return
+    if config.allow_local_frontend and origin in {"http://127.0.0.1:8817", "http://localhost:8817"}:
+        return
+    raise Problem(403, "CSRF_INVALID", "请求来源无效，请刷新页面后重试")
 
 
 def current_user(request: Request, db: DB) -> User:

@@ -30,3 +30,23 @@ def test_forwarded_http_login_preserves_origin_and_csrf_checks(monkeypatch, user
         assert client.post("/api/v1/auth/logout", headers={"Origin": "http://untrusted.example"}).status_code == 403
         assert client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": "invalid"}).status_code == 403
         assert client.post("/api/v1/auth/logout").status_code == 204
+
+
+def test_loopback_frontend_requires_opt_in_and_exact_port(monkeypatch):
+    from starlette.requests import Request
+
+    from courseware.auth import check_origin
+    from courseware.errors import Problem
+
+    monkeypatch.setenv("CW_PUBLIC_ORIGIN", "https://courses.example.org:8817")
+    monkeypatch.setenv("CW_SECURE_COOKIES", "true")
+    for enabled in ("false", "true"):
+        monkeypatch.setenv("CW_ALLOW_LOCAL_FRONTEND", enabled)
+        settings.cache_clear()
+        for origin in ("http://127.0.0.1:8817", "http://localhost:8817", "http://localhost:18817", "http://other.example:8817"):
+            request = Request({"type": "http", "headers": [(b"origin", origin.encode())]})
+            if enabled == "true" and origin in {"http://127.0.0.1:8817", "http://localhost:8817"}:
+                check_origin(request)
+            else:
+                with pytest.raises(Problem):
+                    check_origin(request)
