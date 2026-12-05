@@ -1,10 +1,11 @@
 from collections import Counter
+from html import escape
 from pathlib import Path
 from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Query, Request
-from fastapi.responses import FileResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from sqlalchemy import Text, and_, case, cast, exists, func, or_, select
 
 from .auth import DB, Member
@@ -345,6 +346,62 @@ def search(
     }
 
 
+def _inject_portal_return(html_bytes: bytes, slug: str, title: str) -> bytes:
+    """Attach a lightweight, non-intrusive portal return bar to served course HTML."""
+    try:
+        text = html_bytes.decode("utf-8")
+    except UnicodeDecodeError:
+        return html_bytes
+    if "data-cw-portal-nav" in text:
+        return html_bytes
+    safe_slug = escape(slug, quote=True)
+    safe_title = escape(title or slug)
+    snippet = (
+        '<style data-cw-portal-nav>'
+        'body.cw-has-portal-bar{padding-top:34px!important}'
+        'body.cw-has-portal-bar .lesson-deck,body.cw-has-portal-bar .deck{height:calc(100dvh - 34px)!important;min-height:calc(100dvh - 34px)!important}'
+        'body.cw-has-portal-bar .book-header{top:34px!important}'
+        'body.cw-has-portal-bar .book-intro{top:98px!important;min-height:calc(100vh - 98px)!important}'
+        '#cw-portal-nav{'
+        'position:fixed;top:0;left:0;right:0;height:34px;z-index:2147483000;'
+        'display:flex;align-items:center;gap:10px;padding:0 18px;'
+        'background:#172126;color:#d6e0e3;border-bottom:1px solid #2b3940;'
+        'font:600 12px/1 Inter,"PingFang SC","Microsoft YaHei",sans-serif;'
+        'white-space:nowrap;user-select:none}'
+        '#cw-portal-nav a{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;'
+        'border-radius:4px;color:#edf4f5;text-decoration:none;transition:background .15s,color .15s}'
+        '#cw-portal-nav a:hover{background:#26363e;color:#82d5c9}'
+        '#cw-portal-nav .cw-brand{background:#087f73;color:#ffffff;font-weight:700}'
+        '#cw-portal-nav .cw-brand:hover{background:#0a998b;color:#ffffff}'
+        '#cw-portal-nav .cw-sep{color:#5c6e75}'
+        '#cw-portal-nav .cw-title{color:#9eb0b6;overflow:hidden;text-overflow:ellipsis;min-width:0}'
+        '#cw-portal-nav .cw-right{margin-left:auto;color:#899ca3;font-weight:500}'
+        '@media(max-width:760px){#cw-portal-nav{padding:0 10px;gap:6px}#cw-portal-nav .cw-title,#cw-portal-nav .cw-right,#cw-portal-nav .cw-sep{display:none}}'
+        '@media print{#cw-portal-nav{display:none!important}body.cw-has-portal-bar{padding-top:0!important}}'
+        '</style>'
+        '<nav id="cw-portal-nav" data-cw-portal-nav aria-label="平台导航">'
+        '<a class="cw-brand" href="/catalog" title="返回平台课程广场">← 返回课程平台</a>'
+        '<span class="cw-sep" aria-hidden="true">/</span>'
+        f'<a href="/catalog/{safe_slug}" title="返回《{safe_title}》课程详情">课程详情</a>'
+        f'<span class="cw-sep" aria-hidden="true">·</span><span class="cw-title">{safe_title}</span>'
+        '<span class="cw-right">Courseware 交互式课程平台</span>'
+        '</nav>'
+        '<script data-cw-portal-nav>document.body&&document.body.classList.add("cw-has-portal-bar");'
+        'document.addEventListener("fullscreenchange",function(){'
+        'var n=document.getElementById("cw-portal-nav");'
+        'if(n)n.style.display=document.fullscreenElement?"none":"flex";'
+        'document.body.classList.toggle("cw-has-portal-bar",!document.fullscreenElement);'
+        '});</script>'
+    )
+    lower = text.lower()
+    idx = lower.rfind("</body>")
+    if idx != -1:
+        text = text[:idx] + snippet + text[idx:]
+    else:
+        text = text + snippet
+    return text.encode("utf-8")
+
+
 @router.api_route(
     "/courses/{slug}/releases/{release_id}/{path:path}", methods=["GET", "HEAD"], include_in_schema=False
 )
@@ -364,6 +421,11 @@ def protected_file(slug: str, release_id: UUID, path: str, request: Request, db:
         raise Problem(404, "FILE_NOT_FOUND", "文件不存在")
     headers = {"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"}
     attachment = record.media_type == "application/octet-stream"
+    is_html = record.media_type.startswith("text/html") and not attachment
+    if is_html and request.method == "GET" and not settings().x_accel:
+        title = (release.manifest_json or {}).get("title", slug)
+        content = _inject_portal_return(target.read_bytes(), course.slug, title)
+        return HTMLResponse(content=content, headers=headers)
     if settings().x_accel:
         headers["X-Accel-Redirect"] = f"/_protected/{course.id}/{release.id}/{path}"
         if attachment:

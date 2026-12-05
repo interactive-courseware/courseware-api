@@ -55,6 +55,10 @@ def test_catalog_import_counts_search_files_and_restriction(client, user_factory
     assert client.head(image_url).status_code == 200
     assert client.get(image_url, headers={"Range": "bytes=0-9"}).status_code == 206
     assert client.get(course["launch_url"], follow_redirects=False).status_code == 302
+    lesson_html = client.get(course["lessons"][0]["url"])
+    assert lesson_html.status_code == 200
+    assert 'href="/catalog"' in lesson_html.text
+    assert 'href="/catalog/courseware-demo"' in lesson_html.text
     with TestClient(app, base_url=settings().public_origin) as other:
         assert other.get(image_url).status_code == 401
         login(other, "learner")
