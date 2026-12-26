@@ -144,6 +144,7 @@ def run(args, path, state_path):
         except BlockingIOError:
             raise RuntimeError("另一个服务进程正在启动或运行") from None
         with socket.socket() as probe:
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             probe.bind((args.host, args.port))
         with engine().connect() as db:
             db.execute(text("SELECT 1 FROM alembic_version"))
